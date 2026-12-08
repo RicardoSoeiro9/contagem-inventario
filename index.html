@@ -94,7 +94,7 @@ function desenhar(f) {
     localStorage.setItem(chave(f), JSON.stringify(dados));
     $("#prog").textContent = `Preenchidas: ${preench} de ${f.itens.length}`;
   };
-  document.querySelectorAll("tr[data-n] input").forEach(i => i.addEventListener("input", atualizar));
+  document.querySelectorAll("tr[data-n] input").forEach(i => { i.addEventListener("input", atualizar); i.addEventListener("change", atualizar); });
   $("#cracha").addEventListener("input", e => localStorage.setItem("cracha", e.target.value.trim()));
   atualizar();
   $("#enviar").onclick = () => enviar(f);
