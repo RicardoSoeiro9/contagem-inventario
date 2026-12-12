@@ -4,190 +4,220 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Ficha de contagem</title>
+<title>Lista de contagem</title>
 <style>
-  :root { --cor:#00507d; --borda:#999; }
+  :root { --cor:#00507d; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:Arial, Helvetica, sans-serif; background:#eef1f4; color:#111; }
-  header { background:var(--cor); color:#fff; padding:10px 12px; }
-  header h1 { font-size:17px; margin:0; }
-  .amb { font-weight:bold; text-align:center; padding:6px; font-size:15px; border-bottom:2px solid #000; }
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; background:#e9ecef; color:#111; }
+  header { background:var(--cor); color:#fff; padding:9px 12px; }
+  header h1 { font-size:16px; margin:0; }
+  .amb { font-weight:bold; text-align:center; padding:6px; font-size:14px; border-bottom:2px solid #000; }
   .amb.S { background:#fde68a; } .amb.P { background:#bbf7d0; }
-  .folha { background:#fff; margin:8px; padding:10px; border:1px solid var(--borda); }
-  .cab { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:14px; margin-bottom:8px; }
-  .cab div { border-bottom:1px solid #000; padding:3px 0; }
-  .cab .grande { grid-column:span 2; font-size:19px; font-weight:bold; }
-  .nomes label { display:block; font-size:14px; margin:6px 0 2px; font-weight:bold; }
-  .nomes input, .extra input { width:100%; font-size:17px; padding:8px; border:2px solid #000; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { border:1px solid #000; padding:4px; vertical-align:middle; }
-  th { background:#ddd; font-size:12px; }
-  td.n { text-align:center; width:26px; font-weight:bold; }
-  td.mat b { display:block; font-size:14px; }
-  td.mat span { color:#444; font-size:12px; display:block; }
-  td.q { width:96px; padding:2px; }
-  td.q input { width:100%; font-size:20px; padding:6px 4px; text-align:right; border:1px solid #666; }
-  td.z { width:44px; text-align:center; }
-  td.z input { width:24px; height:24px; }
-  tr.vazia td.mat b { color:#666; }
-  tr.erro td.q input { border:2px solid #c00; background:#fee; }
-  tr.ok td { background:#eef8ee; }
-  h3 { font-size:15px; margin:14px 0 4px; }
+  .caixa { background:#fff; margin:8px; padding:10px; border:1px solid #999; }
+  .nomes { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
+  .nomes label { font-size:13px; font-weight:bold; }
+  .nomes input { width:100%; font-size:16px; padding:7px; border:2px solid #000; }
+  .pags { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .pags button { width:auto; min-width:38px; margin:0; padding:6px 4px; font-size:14px; background:#fff; color:#111; border:1px solid #666; border-radius:4px; }
+  .pags button.parcial { background:#fde68a; } .pags button.feita { background:#bbf7d0; } .pags button.atual { outline:3px solid var(--cor); font-weight:bold; }
+  /* página no formato da lista impressa (LI04 / MI21) */
+  .lista { background:#fff; margin:8px; border:1px solid #000; font-family:"Courier New", Courier, monospace; font-size:12px; }
+  .lista .topo { padding:6px 8px; border-bottom:1px solid #000; line-height:1.5; }
+  .lista .topo b { font-size:13px; }
+  .lista .topo .linha { display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 12px; }
+  .lista table { width:100%; border-collapse:collapse; }
+  .lista th { border-bottom:1px solid #000; text-align:left; padding:4px 3px; font-size:11px; background:#f1f1f1; }
+  .lista td { border-bottom:1px dashed #999; padding:4px 3px; vertical-align:top; }
+  .lista td.num { white-space:nowrap; }
+  .lista td.txt span { display:block; color:#444; font-size:11px; }
+  .lista td.q { width:84px; padding:2px; }
+  .lista td.q input { width:100%; font-size:18px; padding:5px 3px; text-align:right; border:1px solid #555; font-family:Arial, sans-serif; }
+  .lista td.z { width:30px; text-align:center; }
+  .lista td.z input { width:22px; height:22px; }
+  .lista tr.vazia td.txt { font-weight:bold; }
+  .lista tr.ok td { background:#eef8ee; } .lista tr.erro td.q input { border:2px solid #c00; background:#fee; }
+  .lista .rodape { border-top:1px solid #000; padding:6px 8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
+  .nav { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 8px; }
+  button { width:100%; font-size:17px; padding:12px; margin:6px 0; background:var(--cor); color:#fff; border:0; border-radius:6px; }
+  button.sec { background:#fff; color:var(--cor); border:2px solid var(--cor); }
+  button:disabled { background:#999; color:#eee; border-color:#999; }
   .extra { border:1px solid #666; padding:6px; margin:6px 0; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
-  .extra.erro { border:2px solid #c00; background:#fee; }
-  .extra button { grid-column:span 2; background:#888; font-size:14px; padding:6px; margin:0; }
-  .rod { font-size:12px; color:#333; margin-top:8px; }
-  button { width:100%; font-size:19px; padding:14px; margin:10px 0 4px; background:var(--cor); color:#fff; border:0; border-radius:6px; }
-  button.sec { background:#fff; color:var(--cor); border:2px solid var(--cor); font-size:16px; padding:10px; }
-  .msg { padding:10px; margin:8px; border-radius:6px; font-size:15px; }
-  .msg.erro { background:#fdd; border:1px solid #c00; }
-  .msg.info { background:#def; border:1px solid #369; }
-  .progresso { font-size:14px; margin:6px 0; }
+  .extra input { width:100%; font-size:15px; padding:6px; border:1px solid #000; }
+  .extra button { grid-column:span 2; background:#888; font-size:13px; padding:6px; margin:0; }
+  .msg { padding:10px; margin:8px; border-radius:6px; font-size:14px; }
+  .msg.erro { background:#fdd; border:1px solid #c00; } .msg.info { background:#def; border:1px solid #369; }
+  h3 { font-size:15px; margin:4px 0 6px; }
+  .partes button { background:#0a7a3d; } .partes button.aberta { background:#555; }
 </style>
 </head>
 <body>
-<header><h1>Ficha de contagem · Inventário</h1></header>
-<div id="app"></div>
-<!-- Página sem dados: os itens da página da lista do SAP chegam dentro do QR code (depois do #) e a resposta vai para o
-     Microsoft Forms pelo link pré-preenchido (o contador confere e toca Enviar no Forms). config.js = formulários (S = simulação,
-     P = produção) e IDs das perguntas. O QR diz qual formulário usar. -->
+<header><h1>Lista de contagem · Inventário</h1></header>
+<div id="app"><div class="msg info">Abrindo a lista...</div></div>
+<!-- v3 (12/12/2026, correção do Ricardo): 1 QR por LISTA. O QR traz só o nome do arquivo e a chave (#d=...&k=...); a lista fica
+     cifrada (AES-GCM) em dados/<arquivo>.txt e só abre com a chave do QR. A página mostra a lista no formato do papel (LI04/MI21),
+     guarda o que foi digitado neste celular e só envia a lista completa ao Forms (texto longo; se passar do limite, em partes).
+     config.js = formulários (S = simulação, P = produção) e IDs das perguntas. -->
 <script src="config.js"></script>
 <script>
 const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const QTD = /^\d+(,\d{1,3})?$/;   // só números; decimal com vírgula; ponto é recusado
 const NOME = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}$/;
 const AMB = { S: "SIMULAÇÃO (T13): teste, não é o inventário", P: "PRODUÇÃO: inventário 2026" };
 const MAX_EXTRAS = 25;
-let FORM = null;
+let L = null, FORM = null, CH = "", E = null, PG = 0;
 
-async function lerFolha() {
-  const h = location.hash.slice(1);
-  if (!h) throw new Error("Abra esta página pelo QR code da folha da lista.");
-  const b64 = h.replace(/-/g, "+").replace(/_/g, "/");
-  const bin = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
-  const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
-  const [cab, ...linhas] = txt.split("\n");
-  const c = cab.split("|");
-  if (c[0] !== "2") throw new Error("QR de uma versão antiga. Peça ao coordenador a folha de QR nova.");
-  const [, amb, id, dep, doc, pag, tot, tipo, versao] = c;
-  const itens = linhas.filter(l => l).map(l => {
-    const [n, itm, bin, mat, um, desc, quant, estoque] = l.split("|");
-    return { n:+n, itm, bin, mat, um, desc, quant, estoque, vazia: mat === "VAZIA" };
-  });
-  return { amb, id, dep, doc, pag, tot, tipo, versao, itens };
+function b64bytes(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 }
 
-const chave = f => "ficha:" + f.amb + ":" + f.id;
+async function abrirLista() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const d = h.get("d"), k = h.get("k");
+  if (!d || !k || !/^[0-9a-f]{16}$/.test(d)) throw new Error("Abra esta página pelo QR code da folha da lista.");
+  if (!window.crypto || !crypto.subtle) throw new Error("Este navegador não abre listas cifradas: use o Chrome ou o Safari atualizados.");
+  const r = await fetch(`dados/${d}.txt`, { cache: "no-store" });
+  if (!r.ok) throw new Error("A lista deste QR não foi encontrada (ainda não publicada?). Avise o coordenador.");
+  const b = b64bytes((await r.text()).trim());
+  const chave = await crypto.subtle.importKey("raw", b64bytes(k), "AES-GCM", false, ["decrypt"]);
+  let claro;
+  try { claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, chave, b.slice(12)); }
+  catch (e) { throw new Error("O QR não abre esta lista (chave errada ou QR de outra impressão)."); }
+  L = JSON.parse(new TextDecoder().decode(claro));
+  L.linhas = L.paginas.flatMap(p => p.linhas);
+  FORM = (typeof FORMS !== "undefined" && FORMS[L.amb]) || null;
+  CH = `inv3:${L.id}:${d}`;
+  E = JSON.parse(localStorage.getItem(CH) || "null") || { q: {}, ct: "", an: "", pg: 0, extras: [], envio: null };
+  PG = Math.min(E.pg || 0, L.paginas.length - 1);
+}
 
-function desenhar(f) {
-  FORM = (typeof FORMS !== "undefined" && FORMS[f.amb]) || null;
-  if (!FORM) throw new Error(f.amb === "P" ? "O formulário de PRODUÇÃO ainda não foi configurado. Avise o coordenador."
-                                           : "Formulário não configurado para este QR. Avise o coordenador.");
-  const salvo = JSON.parse(localStorage.getItem(chave(f)) || "{}");
-  const nomes = JSON.parse(localStorage.getItem("nomes") || "{}");
+const guardar = () => { E.pg = PG; localStorage.setItem(CH, JSON.stringify(E)); };
+const valor = n => E.q[n] || { v: "", z: false };
+const preenchida = n => { const x = valor(n); return x.z || QTD.test(x.v); };
+const estadoPag = p => { const f = p.linhas.filter(l => preenchida(l[0])).length; return f === 0 ? "" : (f === p.linhas.length ? "feita" : "parcial"); };
+
+function desenhar() {
+  const p = L.paginas[PG], wm = L.tipo_l === "WM";
+  const linhas = p.linhas.map(([n, itm, bin, mat, um, desc, quant, estoque]) => {
+    const x = valor(n), vazia = mat === "VAZIA";
+    const cls = (x.z || QTD.test(x.v) ? "ok" : (x.v ? "erro" : "")) + (vazia ? " vazia" : "");
+    const meio = vazia ? `<td class="txt" colspan="3">POSIÇÃO VAZIA</td>`
+      : wm ? `<td class="txt">${esc(mat)}<span>${esc(desc)}</span></td><td class="num">${esc(quant)}</td><td>${esc(um)}</td>`
+           : `<td class="txt">${esc(mat)}<span>${esc(desc)}</span></td><td>${esc(estoque)}</td><td>${esc(um)}</td>`;
+    return `<tr data-n="${n}" class="${cls}"><td class="num">${esc(itm)}</td>${wm ? `<td class="num">${esc(bin)}</td>` : ""}${meio}
+      <td class="q">${vazia ? "" : `<input inputmode="decimal" value="${esc(x.z ? "" : x.v)}" ${x.z ? "disabled" : ""} aria-label="Quantidade linha ${n}">`}</td>
+      <td class="z"><input type="checkbox" ${x.z ? "checked" : ""} aria-label="Zero linha ${n}"></td></tr>`;
+  }).join("");
+  const cab = wm ? `<th>Itm</th><th>Posição</th><th>Material / Texto</th><th>Quant</th><th>UM</th><th>Qtd contada</th><th>Z</th>`
+                 : `<th>Item</th><th>Material / Texto</th><th>Tipo estoque</th><th>UM</th><th>Qtd contada</th><th>Z</th>`;
+  const pags = L.paginas.map((x, i) => `<button data-pg="${i}">${x.pag}</button>`).join("");
+  const extras = (E.extras || []).map((e, k) => `<div class="extra" data-k="${k}">
+      <input placeholder="Posição" data-c="pos" value="${esc(e.pos)}"><input placeholder="Material" data-c="mat" value="${esc(e.mat)}">
+      <input placeholder="Quantidade" inputmode="decimal" data-c="q" value="${esc(e.q)}"><input placeholder="UM (PC, KG...)" data-c="um" value="${esc(e.um)}">
+      <button data-tira="${k}">Remover este item</button></div>`).join("");
   $("#app").innerHTML = `
-  <div class="amb ${esc(f.amb)}">${esc(AMB[f.amb] || f.amb)}</div>
-  <div class="folha">
-    <div class="cab"><div class="grande">Doc. ${esc(f.doc)}${f.versao ? " · recontagem v" + esc(f.versao) : ""} · Página ${esc(f.pag)}/${esc(f.tot)}</div>
-      <div><b>Depósito:</b> ${esc(f.dep)}</div><div>${f.tipo ? "<b>Tipo:</b> " + esc(f.tipo) : "<b>Linhas:</b> " + f.itens.length}</div></div>
-    <div class="nomes"><label>Nome do contador</label><input id="contador" autocomplete="off" value="${esc(nomes.contador || "")}">
-      <label>Nome do anotador</label><input id="anotador" autocomplete="off" value="${esc(nomes.anotador || "")}"></div>
-    <h3>Linhas da página (igual ao papel)</h3>
-    <table><tr><th>#</th><th>Posição · Material · Descrição</th><th>Quantidade</th><th>Zero</th></tr>
-    ${f.itens.map(i => `<tr data-n="${i.n}" class="${i.vazia ? "vazia" : ""}"><td class="n">${i.n}</td>
-      <td class="mat">${i.vazia ? `<b>Pos. ${esc(i.bin)}: POSIÇÃO VAZIA</b><span>Vazia de verdade: marque Zero. Achou material: use "Item a mais".</span>`
-        : i.quant ? `<b>${esc(i.mat)}</b><span>Pos. ${esc(i.bin)} · ${esc(i.um)} · ${esc(i.desc)}</span><span>Quant ${esc(i.quant)} · Itm ${esc(i.itm)}</span>`
-        : `<b>${esc(i.mat)}</b><span>Item ${esc(i.itm)} · ${esc(i.um)} · ${esc(i.desc)}</span>${i.estoque ? `<span>Estoque: <b style="display:inline;font-size:12px">${esc(i.estoque)}</b></span>` : ""}`}</td>
-      <td class="q">${i.vazia ? "" : `<input inputmode="decimal" autocomplete="off" value="${esc((salvo[i.n] || {}).q || "")}">`}</td>
-      <td class="z"><input type="checkbox" ${(salvo[i.n] || {}).z ? "checked" : ""}></td></tr>`).join("")}
-    </table>
-    <div class="progresso" id="prog"></div>
-    <h3>Itens a mais (achados no local e que não estão na lista)</h3>
-    <div id="extras"></div>
-    <button class="sec" id="maisItem" type="button">+ Adicionar item a mais</button>
-    <div class="rod">Igual ao papel: só números, decimal com vírgula (12,5), nunca ponto. Sem material: marque Zero. Linha não contada: deixe em branco.</div>
-    <button id="enviar">Revisar e enviar</button>
+  <div class="amb ${esc(L.amb)}">${esc(AMB[L.amb] || L.amb)}</div>
+  ${FORM ? "" : `<div class="msg erro">Formulário de ${L.amb === "P" ? "PRODUÇÃO" : "SIMULAÇÃO"} não configurado nesta página: dá para contar (fica salvo neste celular), mas o envio só funciona depois de configurado. Avise o coordenador.</div>`}
+  <div class="caixa">
+    <div class="nomes"><div><label for="ct">Nome do contador</label><input id="ct" value="${esc(E.ct)}" autocomplete="name"></div>
+    <div><label for="an">Nome do anotador</label><input id="an" value="${esc(E.an)}"></div></div>
+    <div class="pags" id="pags">${pags}</div>
+    <div style="font-size:13px;margin-top:6px">Preenchidas <b id="prog"></b> linhas · verde = página completa, amarelo = em andamento.</div>
   </div>
-  <div id="msg"></div>`;
-  (salvo.extras || []).forEach(e => novoExtra(f, e));
-  const atualizar = () => salvar(f);
-  document.querySelectorAll("tr[data-n] input").forEach(i => { i.addEventListener("input", atualizar); i.addEventListener("change", atualizar); });
-  ["contador", "anotador"].forEach(k => $("#" + k).addEventListener("input", () => {
-    localStorage.setItem("nomes", JSON.stringify({ contador: $("#contador").value.trim(), anotador: $("#anotador").value.trim() }));
-  }));
-  $("#maisItem").onclick = () => { if (document.querySelectorAll(".extra").length >= MAX_EXTRAS) return; novoExtra(f, {}); salvar(f); };
-  salvar(f);
-  $("#enviar").onclick = () => enviar(f);
+  <div class="lista">
+    <div class="topo">
+      <div class="linha"><b>Lista de contagem de inventário (${wm ? "LI04" : "MI21"})</b><b>Página: ${p.pag}/${p.tot}</b></div>
+      <div class="linha"><span>${wm ? "Armazém: 171 · Depósito: " : "Centro: 1710 · Depósito: "}${esc(L.dep)}</span><span>Documento: <b>${esc(L.doc)}</b>${L.versao ? ` · Recontagem: <b>${esc(L.versao)}</b>` : ""}</span></div>
+      ${L.tipo ? `<div class="linha"><span>Tipo depósito: ${esc(L.tipo)}</span></div>` : ""}
+    </div>
+    <table><tr>${cab}</tr>${linhas}</table>
+    <div class="rodape"><span>Contador: <b id="rct"></b></span><span>Anotador: <b id="ran"></b></span></div>
+  </div>
+  <div class="nav"><button class="sec" id="ant" ${PG === 0 ? "disabled" : ""}>◀ Página anterior</button><button class="sec" id="prox" ${PG === L.paginas.length - 1 ? "disabled" : ""}>Próxima página ▶</button></div>
+  <div class="caixa"><h3>Itens a mais (achados na contagem e que não estão na lista)</h3><div id="extras">${extras}</div>
+    <button class="sec" id="maisx">+ Item a mais</button></div>
+  <div class="caixa"><h3>Enviar a lista</h3>
+    <div id="pend" style="font-size:13px"></div>
+    <button id="enviar">Enviar lista</button>
+    <div id="partes" class="partes"></div>
+  </div>`;
+  ligar(); conferir(); mostrarPartes();
 }
 
-function novoExtra(f, e) {
-  const d = document.createElement("div");
-  d.className = "extra";
-  d.innerHTML = `<input placeholder="Posição" data-k="pos" value="${esc(e.pos || "")}"><input placeholder="Material" data-k="mat" value="${esc(e.mat || "")}">
-    <input placeholder="Quantidade" inputmode="decimal" data-k="q" value="${esc(e.q || "")}"><input placeholder="UM (PC, KG...)" data-k="um" value="${esc(e.um || "")}">
-    <button type="button">Remover este item</button>`;
-  d.querySelectorAll("input").forEach(i => i.addEventListener("input", () => salvar(f)));
-  d.querySelector("button").onclick = () => { d.remove(); salvar(f); };
-  $("#extras").appendChild(d);
-}
-
-function lerExtras() {
-  return [...document.querySelectorAll(".extra")].map(d => {
-    const o = {}; d.querySelectorAll("input").forEach(i => o[i.dataset.k] = i.value.trim()); return o;
-  });
-}
-
-function salvar(f) {
-  const dados = {}; let preench = 0;
+function ligar() {
+  $("#ct").oninput = e => { E.ct = e.target.value; E.envio = null; guardar(); conferir(); mostrarPartes(); };
+  $("#an").oninput = e => { E.an = e.target.value; E.envio = null; guardar(); conferir(); mostrarPartes(); };
+  document.querySelectorAll("#pags button").forEach(b => b.onclick = () => { PG = +b.dataset.pg; guardar(); desenhar(); scrollTo(0, 0); });
+  $("#ant").onclick = () => { PG--; guardar(); desenhar(); scrollTo(0, 0); };
+  $("#prox").onclick = () => { PG++; guardar(); desenhar(); scrollTo(0, 0); };
   document.querySelectorAll("tr[data-n]").forEach(tr => {
-    const q = tr.querySelector(".q input"), z = tr.querySelector(".z input");
-    if (q) { if (z.checked) q.value = ""; q.disabled = z.checked; }
-    const v = q ? q.value.trim() : "", ok = z.checked || v === "" || QTD.test(v);
-    tr.classList.toggle("erro", !ok);
-    tr.classList.toggle("ok", ok && (z.checked || v !== ""));
-    if (z.checked || v !== "") preench++;
-    dados[tr.dataset.n] = { q: v, z: z.checked };
+    const n = tr.dataset.n, q = tr.querySelector(".q input"), z = tr.querySelector(".z input");
+    const mudou = () => {
+      if (q) { if (z.checked) q.value = ""; q.disabled = z.checked; }
+      E.q[n] = { v: q ? q.value.trim() : "", z: z.checked }; E.envio = null; guardar();
+      const ok = z.checked || QTD.test(E.q[n].v);
+      tr.classList.toggle("ok", ok); tr.classList.toggle("erro", !ok && E.q[n].v !== "");
+      conferir(); mostrarPartes();
+    };
+    if (q) q.oninput = mudou;
+    z.onchange = mudou;
   });
-  dados.extras = lerExtras();
-  localStorage.setItem(chave(f), JSON.stringify(dados));
-  $("#prog").textContent = `Preenchidas: ${preench} de ${f.itens.length}` + (dados.extras.length ? ` · itens a mais: ${dados.extras.length}` : "");
+  $("#maisx").onclick = () => { if ((E.extras || []).length >= MAX_EXTRAS) return; (E.extras = E.extras || []).push({ pos: "", mat: "", q: "", um: "" }); E.envio = null; guardar(); desenhar(); };
+  document.querySelectorAll(".extra input").forEach(i => i.oninput = () => { E.extras[+i.closest(".extra").dataset.k][i.dataset.c] = i.value.trim(); E.envio = null; guardar(); conferir(); mostrarPartes(); });
+  document.querySelectorAll("[data-tira]").forEach(b => b.onclick = () => { E.extras.splice(+b.dataset.tira, 1); E.envio = null; guardar(); desenhar(); });
+  $("#enviar").onclick = enviar;
 }
 
-const limpo = s => s.replace(/[|;\r\n]/g, " ").trim();
-
-function enviar(f) {
-  const erros = [], p = new URLSearchParams();
-  const ct = $("#contador").value.trim(), an = $("#anotador").value.trim();
-  if (!NOME.test(ct)) erros.push("Informe o nome do contador.");
-  if (!NOME.test(an)) erros.push("Informe o nome do anotador.");
-  p.set(FORM.folha, f.id);
-  p.set(FORM.contador, limpo(ct));
-  p.set(FORM.anotador, limpo(an));
-  let preench = 0;
-  document.querySelectorAll("tr[data-n]").forEach(tr => {
-    const n = +tr.dataset.n, qi = tr.querySelector(".q input"), q = qi ? qi.value.trim() : "", z = tr.querySelector(".z input").checked;
-    if (!z && q !== "" && !QTD.test(q)) erros.push(`Linha ${n}: "${q}" não é uma quantidade válida (use vírgula, nunca ponto).`);
-    const v = z ? "0" : q;
-    if (v !== "") { p.set(FORM.linhas[n - 1], v); preench++; }
-  });
-  const ex = lerExtras(), exTxt = [];
-  document.querySelectorAll(".extra").forEach((d, k) => {
-    const e = ex[k], vazio = !e.pos && !e.mat && !e.q && !e.um;
-    d.classList.remove("erro");
-    if (vazio) return;
-    if (!e.pos || !e.mat || !QTD.test(e.q)) { d.classList.add("erro"); erros.push(`Item a mais ${k + 1}: preencha posição, material e quantidade (vírgula, nunca ponto).`); return; }
-    exTxt.push([e.pos, e.mat, e.q, e.um].map(limpo).join(";"));
-  });
-  if (exTxt.length) p.set(FORM.extras, exTxt.join(" | "));
-  if (!preench && !exTxt.length) erros.push("Nenhuma linha preenchida.");
-  if (erros.length) { $("#msg").innerHTML = `<div class="msg erro">${erros.map(esc).join("<br>")}</div>`; return; }
-  if (!confirm(`Doc. ${f.doc} página ${f.pag}/${f.tot}\nDupla: ${ct} e ${an}\n${preench} linha(s)${exTxt.length ? " e " + exTxt.length + " item(ns) a mais" : ""}.\n\nEstá certo?`)) return;
-  $("#msg").innerHTML = `<div class="msg info">Abrindo o formulário com ${preench} linha(s). Confira e toque em <b>Enviar</b> no final.</div>`;
-  location.href = FORM.url + "&" + p.toString();
+function conferir() {
+  const falta = L.paginas.map(p => [p.pag, p.linhas.filter(l => !preenchida(l[0])).length]).filter(x => x[1]);
+  $("#prog").textContent = `${L.linhas.filter(l => preenchida(l[0])).length} de ${L.linhas.length}`;
+  $("#rct").textContent = (E.ct || "").trim() || "________"; $("#ran").textContent = (E.an || "").trim() || "________";
+  L.paginas.forEach((p, i) => { const b = document.querySelector(`#pags button[data-pg="${i}"]`); if (b) b.className = `${estadoPag(p)} ${i === PG ? "atual" : ""}`; });
+  const erros = [];
+  if (!NOME.test((E.ct || "").trim())) erros.push("nome do contador");
+  if (!NOME.test((E.an || "").trim())) erros.push("nome do anotador");
+  (E.extras || []).forEach((e, k) => { if ((e.pos || e.mat || e.q || e.um) && !(e.pos && e.mat && QTD.test(e.q))) erros.push(`item a mais ${k + 1} incompleto`); });
+  $("#pend").innerHTML = falta.length ? `Faltam linhas nas páginas: <b>${falta.map(x => `${x[0]} (${x[1]})`).join(", ")}</b>`
+    : (erros.length ? `Falta: <b>${erros.join(", ")}</b>` : "Lista completa: pode enviar.");
+  $("#enviar").disabled = !!(falta.length || erros.length || !FORM);
 }
 
-lerFolha().then(desenhar).catch(e => { $("#app").innerHTML = `<div class="msg erro">${esc(e.message || e)}</div>`; });
+const limpo = s => String(s).replace(/[|;:\r\n]/g, " ").trim();
+
+function enviar() {
+  // Quantidades em ordem: "<nº da 1a linha>:<v>;<v>;..." (Z = zero). Cada parte cabe em FORM.parte_max caracteres.
+  const max = Math.max(200, (FORM.parte_max || 1800) - 20), vals = L.linhas.map(l => { const x = valor(l[0]); return x.z ? "Z" : x.v; });
+  const partes = []; let ini = 0;
+  while (ini < vals.length) {
+    let fim = ini, txt = `${ini + 1}:`;
+    while (fim < vals.length && (txt.length + vals[fim].length + 1) <= max) { txt += (fim > ini ? ";" : "") + vals[fim]; fim++; }
+    partes.push(txt); ini = fim;
+  }
+  const extras = (E.extras || []).filter(e => e.pos && e.mat && QTD.test(e.q)).map(e => [e.pos, e.mat, e.q, e.um].map(limpo).join(";"));
+  E.envio = { id: Math.random().toString(36).slice(2, 8), partes, extras: extras.join(" | "), abertas: [] };
+  guardar(); mostrarPartes();
+}
+
+function mostrarPartes() {
+  const box = $("#partes");
+  if (!E.envio) { box.innerHTML = ""; return; }
+  const t = E.envio.partes.length;
+  box.innerHTML = `<div class="msg info">Lista ${esc(L.id)} · ${L.linhas.length} linhas${t > 1 ? ` em <b>${t} partes</b>` : ""}. Toque no botão: o formulário abre preenchido; confira e toque em <b>Enviar</b> no formulário.${t > 1 ? " Envie TODAS as partes: a lista só vale com todas." : ""}</div>` +
+    E.envio.partes.map((_, k) => `<button data-parte="${k}" class="${E.envio.abertas.includes(k) ? "aberta" : ""}">${E.envio.abertas.includes(k) ? "✓ " : ""}Abrir formulário${t > 1 ? `: parte ${k + 1} de ${t}` : ""}</button>`).join("");
+  box.querySelectorAll("[data-parte]").forEach(b => b.onclick = () => {
+    const k = +b.dataset.parte, p = new URLSearchParams();
+    p.set(FORM.folha, `${L.id}|${E.envio.id}|${k + 1}/${t}`);
+    p.set(FORM.contador, limpo(E.ct)); p.set(FORM.anotador, limpo(E.an));
+    p.set(FORM.quantidades, E.envio.partes[k]);
+    if (k === t - 1 && E.envio.extras) p.set(FORM.extras, E.envio.extras);
+    if (!E.envio.abertas.includes(k)) E.envio.abertas.push(k);
+    guardar(); mostrarPartes();
+    window.open(FORM.url + "&" + p.toString(), "_blank");
+  });
+}
+
+abrirLista().then(desenhar).catch(e => { $("#app").innerHTML = `<div class="msg erro">${esc(e.message || e)}</div>`; });
 </script>
 </body>
 </html>
