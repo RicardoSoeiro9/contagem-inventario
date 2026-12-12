@@ -11,25 +11,34 @@
   body { margin:0; font-family:Arial, Helvetica, sans-serif; background:#eef1f4; color:#111; }
   header { background:var(--cor); color:#fff; padding:10px 12px; }
   header h1 { font-size:17px; margin:0; }
+  .amb { font-weight:bold; text-align:center; padding:6px; font-size:15px; border-bottom:2px solid #000; }
+  .amb.S { background:#fde68a; } .amb.P { background:#bbf7d0; }
   .folha { background:#fff; margin:8px; padding:10px; border:1px solid var(--borda); }
   .cab { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:14px; margin-bottom:8px; }
   .cab div { border-bottom:1px solid #000; padding:3px 0; }
-  .cracha { display:flex; gap:8px; align-items:center; margin:8px 0; font-size:15px; }
-  .cracha input { flex:1; font-size:18px; padding:8px; border:2px solid #000; }
+  .cab .grande { grid-column:span 2; font-size:19px; font-weight:bold; }
+  .nomes label { display:block; font-size:14px; margin:6px 0 2px; font-weight:bold; }
+  .nomes input, .extra input { width:100%; font-size:17px; padding:8px; border:2px solid #000; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th, td { border:1px solid #000; padding:4px; vertical-align:middle; }
   th { background:#ddd; font-size:12px; }
   td.n { text-align:center; width:26px; font-weight:bold; }
   td.mat b { display:block; font-size:14px; }
-  td.mat span { color:#444; font-size:12px; }
+  td.mat span { color:#444; font-size:12px; display:block; }
   td.q { width:96px; padding:2px; }
   td.q input { width:100%; font-size:20px; padding:6px 4px; text-align:right; border:1px solid #666; }
   td.z { width:44px; text-align:center; }
   td.z input { width:24px; height:24px; }
+  tr.vazia td.mat b { color:#666; }
   tr.erro td.q input { border:2px solid #c00; background:#fee; }
   tr.ok td { background:#eef8ee; }
+  h3 { font-size:15px; margin:14px 0 4px; }
+  .extra { border:1px solid #666; padding:6px; margin:6px 0; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .extra.erro { border:2px solid #c00; background:#fee; }
+  .extra button { grid-column:span 2; background:#888; font-size:14px; padding:6px; margin:0; }
   .rod { font-size:12px; color:#333; margin-top:8px; }
   button { width:100%; font-size:19px; padding:14px; margin:10px 0 4px; background:var(--cor); color:#fff; border:0; border-radius:6px; }
+  button.sec { background:#fff; color:var(--cor); border:2px solid var(--cor); font-size:16px; padding:10px; }
   .msg { padding:10px; margin:8px; border-radius:6px; font-size:15px; }
   .msg.erro { background:#fdd; border:1px solid #c00; }
   .msg.info { background:#def; border:1px solid #369; }
@@ -39,82 +48,141 @@
 <body>
 <header><h1>Ficha de contagem · Inventário</h1></header>
 <div id="app"></div>
-<!-- Página sem dados: os itens da folha chegam dentro do QR code (depois do #) e a resposta vai para o Microsoft Forms
-     pelo link pré-preenchido (o contador confere e toca Enviar no Forms). config.js = endereço do formulário e IDs das perguntas. -->
+<!-- Página sem dados: os itens da página da lista do SAP chegam dentro do QR code (depois do #) e a resposta vai para o
+     Microsoft Forms pelo link pré-preenchido (o contador confere e toca Enviar no Forms). config.js = formulários (S = simulação,
+     P = produção) e IDs das perguntas. O QR diz qual formulário usar. -->
 <script src="config.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const QTD = /^\d+(,\d{1,3})?$/;   // só números; decimal com vírgula; ponto é recusado
+const NOME = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}$/;
+const AMB = { S: "SIMULAÇÃO (T13): teste, não é o inventário", P: "PRODUÇÃO: inventário 2026" };
+const MAX_EXTRAS = 25;
+let FORM = null;
 
 async function lerFolha() {
   const h = location.hash.slice(1);
-  if (!h) throw new Error("Abra esta página pelo QR code da ficha.");
+  if (!h) throw new Error("Abra esta página pelo QR code da folha da lista.");
   const b64 = h.replace(/-/g, "+").replace(/_/g, "/");
-  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const bin = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
   const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
   const [cab, ...linhas] = txt.split("\n");
-  const [id, dep, doc, pag, tot] = cab.split("|");
-  const itens = linhas.filter(l => l).map(l => { const [n, bin, mat, um, desc] = l.split("|"); return { n:+n, bin, mat, um, desc }; });
-  return { id, dep, doc, pag, tot, itens };
+  const c = cab.split("|");
+  if (c[0] !== "2") throw new Error("QR de uma versão antiga. Peça ao coordenador a folha de QR nova.");
+  const [, amb, id, dep, doc, pag, tot, tipo, versao] = c;
+  const itens = linhas.filter(l => l).map(l => {
+    const [n, itm, bin, mat, um, desc, quant, estoque] = l.split("|");
+    return { n:+n, itm, bin, mat, um, desc, quant, estoque, vazia: mat === "VAZIA" };
+  });
+  return { amb, id, dep, doc, pag, tot, tipo, versao, itens };
 }
 
-function chave(f) { return "ficha:" + f.id; }
+const chave = f => "ficha:" + f.amb + ":" + f.id;
 
 function desenhar(f) {
+  FORM = (typeof FORMS !== "undefined" && FORMS[f.amb]) || null;
+  if (!FORM) throw new Error(f.amb === "P" ? "O formulário de PRODUÇÃO ainda não foi configurado. Avise o coordenador."
+                                           : "Formulário não configurado para este QR. Avise o coordenador.");
   const salvo = JSON.parse(localStorage.getItem(chave(f)) || "{}");
+  const nomes = JSON.parse(localStorage.getItem("nomes") || "{}");
   $("#app").innerHTML = `
+  <div class="amb ${esc(f.amb)}">${esc(AMB[f.amb] || f.amb)}</div>
   <div class="folha">
-    <div class="cab"><div><b>Depósito:</b> ${esc(f.dep)}</div><div><b>Doc.:</b> ${esc(f.doc)}</div>
-      <div><b>Folha:</b> ${esc(f.pag)}/${esc(f.tot)}</div><div><b>Itens:</b> ${f.itens.length}</div></div>
-    <div class="cracha"><b>Crachá:</b><input id="cracha" inputmode="numeric" autocomplete="off" value="${esc(localStorage.getItem("cracha") || "")}"></div>
+    <div class="cab"><div class="grande">Doc. ${esc(f.doc)}${f.versao ? " · recontagem v" + esc(f.versao) : ""} · Página ${esc(f.pag)}/${esc(f.tot)}</div>
+      <div><b>Depósito:</b> ${esc(f.dep)}</div><div>${f.tipo ? "<b>Tipo:</b> " + esc(f.tipo) : "<b>Linhas:</b> " + f.itens.length}</div></div>
+    <div class="nomes"><label>Nome do contador</label><input id="contador" autocomplete="off" value="${esc(nomes.contador || "")}">
+      <label>Nome do anotador</label><input id="anotador" autocomplete="off" value="${esc(nomes.anotador || "")}"></div>
+    <h3>Linhas da página (igual ao papel)</h3>
     <table><tr><th>#</th><th>Posição · Material · Descrição</th><th>Quantidade</th><th>Zero</th></tr>
-    ${f.itens.map(i => `<tr data-n="${i.n}"><td class="n">${i.n}</td>
-      <td class="mat"><b>${esc(i.mat)}</b><span>Pos. ${esc(i.bin)} · ${esc(i.um)} · ${esc(i.desc)}</span></td>
-      <td class="q"><input inputmode="decimal" autocomplete="off" value="${esc((salvo[i.n] || {}).q || "")}"></td>
+    ${f.itens.map(i => `<tr data-n="${i.n}" class="${i.vazia ? "vazia" : ""}"><td class="n">${i.n}</td>
+      <td class="mat">${i.vazia ? `<b>Pos. ${esc(i.bin)}: POSIÇÃO VAZIA</b><span>Vazia de verdade: marque Zero. Achou material: use "Item a mais".</span>`
+        : i.quant ? `<b>${esc(i.mat)}</b><span>Pos. ${esc(i.bin)} · ${esc(i.um)} · ${esc(i.desc)}</span><span>Quant ${esc(i.quant)} · Itm ${esc(i.itm)}</span>`
+        : `<b>${esc(i.mat)}</b><span>Item ${esc(i.itm)} · ${esc(i.um)} · ${esc(i.desc)}</span>${i.estoque ? `<span>Estoque: <b style="display:inline;font-size:12px">${esc(i.estoque)}</b></span>` : ""}`}</td>
+      <td class="q">${i.vazia ? "" : `<input inputmode="decimal" autocomplete="off" value="${esc((salvo[i.n] || {}).q || "")}">`}</td>
       <td class="z"><input type="checkbox" ${(salvo[i.n] || {}).z ? "checked" : ""}></td></tr>`).join("")}
     </table>
     <div class="progresso" id="prog"></div>
+    <h3>Itens a mais (achados no local e que não estão na lista)</h3>
+    <div id="extras"></div>
+    <button class="sec" id="maisItem" type="button">+ Adicionar item a mais</button>
     <div class="rod">Igual ao papel: só números, decimal com vírgula (12,5), nunca ponto. Sem material: marque Zero. Linha não contada: deixe em branco.</div>
     <button id="enviar">Revisar e enviar</button>
   </div>
   <div id="msg"></div>`;
-  const atualizar = () => {
-    const dados = {}; let preench = 0;
-    document.querySelectorAll("tr[data-n]").forEach(tr => {
-      const q = tr.querySelector(".q input"), z = tr.querySelector(".z input");
-      if (z.checked) q.value = "";
-      q.disabled = z.checked;
-      const v = q.value.trim(), ok = z.checked || v === "" || QTD.test(v);
-      tr.classList.toggle("erro", !ok);
-      tr.classList.toggle("ok", ok && (z.checked || v !== ""));
-      if (z.checked || v !== "") preench++;
-      dados[tr.dataset.n] = { q: v, z: z.checked };
-    });
-    localStorage.setItem(chave(f), JSON.stringify(dados));
-    $("#prog").textContent = `Preenchidas: ${preench} de ${f.itens.length}`;
-  };
+  (salvo.extras || []).forEach(e => novoExtra(f, e));
+  const atualizar = () => salvar(f);
   document.querySelectorAll("tr[data-n] input").forEach(i => { i.addEventListener("input", atualizar); i.addEventListener("change", atualizar); });
-  $("#cracha").addEventListener("input", e => localStorage.setItem("cracha", e.target.value.trim()));
-  atualizar();
+  ["contador", "anotador"].forEach(k => $("#" + k).addEventListener("input", () => {
+    localStorage.setItem("nomes", JSON.stringify({ contador: $("#contador").value.trim(), anotador: $("#anotador").value.trim() }));
+  }));
+  $("#maisItem").onclick = () => { if (document.querySelectorAll(".extra").length >= MAX_EXTRAS) return; novoExtra(f, {}); salvar(f); };
+  salvar(f);
   $("#enviar").onclick = () => enviar(f);
 }
 
+function novoExtra(f, e) {
+  const d = document.createElement("div");
+  d.className = "extra";
+  d.innerHTML = `<input placeholder="Posição" data-k="pos" value="${esc(e.pos || "")}"><input placeholder="Material" data-k="mat" value="${esc(e.mat || "")}">
+    <input placeholder="Quantidade" inputmode="decimal" data-k="q" value="${esc(e.q || "")}"><input placeholder="UM (PC, KG...)" data-k="um" value="${esc(e.um || "")}">
+    <button type="button">Remover este item</button>`;
+  d.querySelectorAll("input").forEach(i => i.addEventListener("input", () => salvar(f)));
+  d.querySelector("button").onclick = () => { d.remove(); salvar(f); };
+  $("#extras").appendChild(d);
+}
+
+function lerExtras() {
+  return [...document.querySelectorAll(".extra")].map(d => {
+    const o = {}; d.querySelectorAll("input").forEach(i => o[i.dataset.k] = i.value.trim()); return o;
+  });
+}
+
+function salvar(f) {
+  const dados = {}; let preench = 0;
+  document.querySelectorAll("tr[data-n]").forEach(tr => {
+    const q = tr.querySelector(".q input"), z = tr.querySelector(".z input");
+    if (q) { if (z.checked) q.value = ""; q.disabled = z.checked; }
+    const v = q ? q.value.trim() : "", ok = z.checked || v === "" || QTD.test(v);
+    tr.classList.toggle("erro", !ok);
+    tr.classList.toggle("ok", ok && (z.checked || v !== ""));
+    if (z.checked || v !== "") preench++;
+    dados[tr.dataset.n] = { q: v, z: z.checked };
+  });
+  dados.extras = lerExtras();
+  localStorage.setItem(chave(f), JSON.stringify(dados));
+  $("#prog").textContent = `Preenchidas: ${preench} de ${f.itens.length}` + (dados.extras.length ? ` · itens a mais: ${dados.extras.length}` : "");
+}
+
+const limpo = s => s.replace(/[|;\r\n]/g, " ").trim();
+
 function enviar(f) {
   const erros = [], p = new URLSearchParams();
-  const cr = $("#cracha").value.trim();
-  if (!/^\d{1,10}$/.test(cr)) erros.push("Informe o crachá (só números).");
+  const ct = $("#contador").value.trim(), an = $("#anotador").value.trim();
+  if (!NOME.test(ct)) erros.push("Informe o nome do contador.");
+  if (!NOME.test(an)) erros.push("Informe o nome do anotador.");
   p.set(FORM.folha, f.id);
-  p.set(FORM.cracha, cr);
+  p.set(FORM.contador, limpo(ct));
+  p.set(FORM.anotador, limpo(an));
   let preench = 0;
   document.querySelectorAll("tr[data-n]").forEach(tr => {
-    const n = +tr.dataset.n, q = tr.querySelector(".q input").value.trim(), z = tr.querySelector(".z input").checked;
+    const n = +tr.dataset.n, qi = tr.querySelector(".q input"), q = qi ? qi.value.trim() : "", z = tr.querySelector(".z input").checked;
     if (!z && q !== "" && !QTD.test(q)) erros.push(`Linha ${n}: "${q}" não é uma quantidade válida (use vírgula, nunca ponto).`);
     const v = z ? "0" : q;
     if (v !== "") { p.set(FORM.linhas[n - 1], v); preench++; }
   });
-  if (!preench) erros.push("Nenhuma linha preenchida.");
+  const ex = lerExtras(), exTxt = [];
+  document.querySelectorAll(".extra").forEach((d, k) => {
+    const e = ex[k], vazio = !e.pos && !e.mat && !e.q && !e.um;
+    d.classList.remove("erro");
+    if (vazio) return;
+    if (!e.pos || !e.mat || !QTD.test(e.q)) { d.classList.add("erro"); erros.push(`Item a mais ${k + 1}: preencha posição, material e quantidade (vírgula, nunca ponto).`); return; }
+    exTxt.push([e.pos, e.mat, e.q, e.um].map(limpo).join(";"));
+  });
+  if (exTxt.length) p.set(FORM.extras, exTxt.join(" | "));
+  if (!preench && !exTxt.length) erros.push("Nenhuma linha preenchida.");
   if (erros.length) { $("#msg").innerHTML = `<div class="msg erro">${erros.map(esc).join("<br>")}</div>`; return; }
+  if (!confirm(`Doc. ${f.doc} página ${f.pag}/${f.tot}\nDupla: ${ct} e ${an}\n${preench} linha(s)${exTxt.length ? " e " + exTxt.length + " item(ns) a mais" : ""}.\n\nEstá certo?`)) return;
   $("#msg").innerHTML = `<div class="msg info">Abrindo o formulário com ${preench} linha(s). Confira e toque em <b>Enviar</b> no final.</div>`;
   location.href = FORM.url + "&" + p.toString();
 }
