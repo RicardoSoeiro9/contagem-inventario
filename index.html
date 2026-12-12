@@ -206,14 +206,14 @@ function mostrarPartes() {
   box.innerHTML = `<div class="msg info">Lista ${esc(L.id)} · ${L.linhas.length} linhas${t > 1 ? ` em <b>${t} partes</b>` : ""}. Toque no botão: o formulário abre preenchido; confira e toque em <b>Enviar</b> no formulário.${t > 1 ? " Envie TODAS as partes: a lista só vale com todas." : ""}</div>` +
     E.envio.partes.map((_, k) => `<button data-parte="${k}" class="${E.envio.abertas.includes(k) ? "aberta" : ""}">${E.envio.abertas.includes(k) ? "✓ " : ""}Abrir formulário${t > 1 ? `: parte ${k + 1} de ${t}` : ""}</button>`).join("");
   box.querySelectorAll("[data-parte]").forEach(b => b.onclick = () => {
-    const k = +b.dataset.parte, p = new URLSearchParams();
+    const k = +b.dataset.parte, p = new Map();      // Map + encodeURIComponent: o Forms não troca "+" por espaço (ensaio 12/12)
     p.set(FORM.folha, `${L.id}|${E.envio.id}|${k + 1}/${t}`);
     p.set(FORM.contador, limpo(E.ct)); p.set(FORM.anotador, limpo(E.an));
     p.set(FORM.quantidades, E.envio.partes[k]);
     if (k === t - 1 && E.envio.extras) p.set(FORM.extras, E.envio.extras);
     if (!E.envio.abertas.includes(k)) E.envio.abertas.push(k);
     guardar(); mostrarPartes();
-    window.open(FORM.url + "&" + p.toString(), "_blank");
+    window.open(FORM.url + "&" + [...p].map(([c, v]) => c + "=" + encodeURIComponent(v)).join("&"), "_blank");
   });
 }
 
