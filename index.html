@@ -178,16 +178,20 @@ function conferir() {
   if (!NOME.test((E.ct || "").trim())) erros.push("nome do contador");
   if (!NOME.test((E.an || "").trim())) erros.push("nome do anotador");
   (E.extras || []).forEach((e, k) => { if ((e.pos || e.mat || e.q || e.um) && !(e.pos && e.mat && QTD.test(e.q))) erros.push(`item a mais ${k + 1} incompleto`); });
-  $("#pend").innerHTML = falta.length ? `Faltam linhas nas páginas: <b>${falta.map(x => `${x[0]} (${x[1]})`).join(", ")}</b>`
-    : (erros.length ? `Falta: <b>${erros.join(", ")}</b>` : "Lista completa: pode enviar.");
-  $("#enviar").disabled = !!(falta.length || erros.length || !FORM);
+  // SIMULAÇÃO (teste, pedido do Ricardo 12/12): pode enviar a lista incompleta; PRODUÇÃO só com a lista inteira
+  const teste = L.amb === "S", alguma = L.linhas.some(l => preenchida(l[0]));
+  if (!alguma) erros.push("nenhuma linha preenchida");
+  $("#pend").innerHTML = (falta.length ? `Faltam linhas nas páginas: <b>${falta.map(x => `${x[0]} (${x[1]})`).join(", ")}</b>` +
+      (teste ? "<br><b>SIMULAÇÃO:</b> dá para enviar assim mesmo (só as linhas preenchidas)." : "") : "") +
+    (erros.length ? `<br>Falta: <b>${erros.join(", ")}</b>` : (falta.length ? "" : "Lista completa: pode enviar."));
+  $("#enviar").disabled = !!((falta.length && !teste) || erros.length || !FORM);
 }
 
 const limpo = s => String(s).replace(/[|;:\r\n]/g, " ").trim();
 
 function enviar() {
   // Quantidades em ordem: "<nº da 1a linha>:<v>;<v>;..." (Z = zero). Cada parte cabe em FORM.parte_max caracteres.
-  const max = Math.max(200, (FORM.parte_max || 1800) - 20), vals = L.linhas.map(l => { const x = valor(l[0]); return x.z ? "Z" : x.v; });
+  const max = Math.max(200, (FORM.parte_max || 1800) - 20), vals = L.linhas.map(l => { const x = valor(l[0]); return !preenchida(l[0]) ? "" : (x.z ? "Z" : x.v); });      // "" = linha não contada (só na simulação)
   const partes = []; let ini = 0;
   while (ini < vals.length) {
     let fim = ini, txt = `${ini + 1}:`;
@@ -203,7 +207,7 @@ function mostrarPartes() {
   const box = $("#partes");
   if (!E.envio) { box.innerHTML = ""; return; }
   const t = E.envio.partes.length;
-  box.innerHTML = `<div class="msg info">Lista ${esc(L.id)} · ${L.linhas.length} linhas${t > 1 ? ` em <b>${t} partes</b>` : ""}. Toque no botão: o formulário abre preenchido; confira e toque em <b>Enviar</b> no formulário.${t > 1 ? " Envie TODAS as partes: a lista só vale com todas." : ""}</div>` +
+  box.innerHTML = `<div class="msg info">Lista ${esc(L.id)} · ${L.linhas.filter(l => preenchida(l[0])).length} de ${L.linhas.length} linhas${t > 1 ? ` em <b>${t} partes</b>` : ""}. Toque no botão: o formulário abre preenchido; confira e toque em <b>Enviar</b> no formulário.${t > 1 ? " Envie TODAS as partes: a lista só vale com todas." : ""}</div>` +
     E.envio.partes.map((_, k) => `<button data-parte="${k}" class="${E.envio.abertas.includes(k) ? "aberta" : ""}">${E.envio.abertas.includes(k) ? "✓ " : ""}Abrir formulário${t > 1 ? `: parte ${k + 1} de ${t}` : ""}</button>`).join("");
   box.querySelectorAll("[data-parte]").forEach(b => b.onclick = () => {
     const k = +b.dataset.parte, p = new Map();      // Map + encodeURIComponent: o Forms não troca "+" por espaço (ensaio 12/12)
