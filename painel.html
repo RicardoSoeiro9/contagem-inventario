@@ -1,20 +1,39 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Painel da contagem</title></head>
-<body style="font-family:Arial,sans-serif;margin:20px"><p id="m">Carregando o painel...</p><script>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Painel da contagem</title>
+<style>html,body{margin:0;height:100%;font-family:Arial,sans-serif}body{display:flex;flex-direction:column}#m{margin:0;padding:8px 20px;font-size:14px;background:#fff3cf;color:#000}
+iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}</style></head>
+<body><p id="m">Carregando o painel...</p><iframe id="p" title="Painel da contagem" hidden></iframe><script>
 // Sem dados aqui: o painel vem cifrado do ramo painel-dados e a chave fica só no link, depois do #.
-(async () => {
-  const m = document.getElementById("m"), h = new URLSearchParams(location.hash.slice(1)), d = h.get("d") || "", k = h.get("k") || "";
+// A página nunca sai da tela: se uma leitura falha, fica a última e o aviso no alto; tenta de novo sozinha.
+(() => {
+  const m = document.getElementById("m"), p = document.getElementById("p"), h = new URLSearchParams(location.hash.slice(1)), d = h.get("d") || "", k = h.get("k") || "";
   if (!/^[0-9a-f]{16}$/.test(d) || !k) { m.textContent = "Link incompleto. Peça o link do painel à coordenação."; return; }
-  const bytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-  try {
-    // API primeiro (atraso de ~1 min, limite de 60 leituras por hora por rede); passou do limite, cai no raw (até ~5 min).
-    let r = await fetch(`https://api.github.com/repos/RicardoSoeiro9/contagem-inventario/contents/painel/${d}.txt?ref=painel-dados`, { cache: "no-store", headers: { Accept: "application/vnd.github.raw+json" } }).catch(() => null);
-    if (!r || !r.ok) r = await fetch(`https://raw.githubusercontent.com/RicardoSoeiro9/contagem-inventario/painel-dados/painel/${d}.txt`, { cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const b = bytes((await r.text()).trim()), ch = await crypto.subtle.importKey("raw", bytes(k), "AES-GCM", false, ["decrypt"]);
+  const G = "painel-" + d, bytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const ler = async (u, o) => { const r = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(20000), ...o }); if (!r.ok) throw new Error("HTTP " + r.status); return (await r.text()).trim(); };
+  let atual = 0, texto = "", semApi = 0;
+  async function mostrar(cifra) {
+    const b = bytes(cifra), ch = await crypto.subtle.importKey("raw", bytes(k), "AES-GCM", false, ["decrypt"]);
     const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, ch, b.slice(12));
     const t = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-    document.open(); document.write(t); document.close();
-  } catch (e) { m.textContent = "Não consegui abrir o painel (" + (e.message || e.name) + "). Tento de novo em 30 segundos."; setTimeout(() => location.reload(), 30000); }
+    const hora = Math.max(...[...t.matchAll(/data-h="(\d+)"/g)].map(x => +x[1]), 1);
+    if (t === texto || hora < atual) return;                 // a reserva pode vir atrasada: não volta no tempo
+    texto = t; atual = hora; p.srcdoc = t; p.hidden = false;
+    try { localStorage.setItem(G, cifra); } catch (e) {}     // guarda só o texto cifrado
+  }
+  async function renovar() {
+    let ok = false;
+    try {
+      if (Date.now() - (+sessionStorage.u || 0) > 30000 || !texto) {   // não troca enquanto alguém digita na busca
+        let c = null;
+        // API primeiro (limite de 60 leituras por hora por rede); no limite, usa a reserva (até ~5 min de atraso) por 15 min.
+        if (Date.now() > semApi) c = await ler(`https://api.github.com/repos/RicardoSoeiro9/contagem-inventario/contents/painel/${d}.txt?ref=painel-dados`, { headers: { Accept: "application/vnd.github.raw+json" } }).catch(() => { semApi = Date.now() + 900000; return null; });
+        if (!c) c = await ler(`https://raw.githubusercontent.com/RicardoSoeiro9/contagem-inventario/painel-dados/painel/${d}.txt`);
+        await mostrar(c);
+      }
+      m.hidden = ok = true;
+    } catch (e) { m.hidden = false; m.textContent = (texto ? "Sem conexão com o painel agora; mostrando a última leitura" : "Não consegui abrir o painel") + " (" + (e.message || e.name) + "). Tento de novo sozinho."; }
+    setTimeout(renovar, (ok ? 120000 : 30000) + Math.random() * 10000);
+  }
+  (async () => { try { const g = localStorage.getItem(G); if (g) await mostrar(g); } catch (e) {} renovar(); })();
 })();
 </script></body></html>
