@@ -7,7 +7,9 @@
   if (!/^[0-9a-f]{16}$/.test(d) || !k) { m.textContent = "Link incompleto. Peça o link do painel à coordenação."; return; }
   const bytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
   try {
-    const r = await fetch(`https://raw.githubusercontent.com/RicardoSoeiro9/contagem-inventario/painel-dados/painel/${d}.txt?t=${Date.now()}`, { cache: "no-store" });
+    // API primeiro (atraso de ~1 min, limite de 60 leituras por hora por rede); passou do limite, cai no raw (até ~5 min).
+    let r = await fetch(`https://api.github.com/repos/RicardoSoeiro9/contagem-inventario/contents/painel/${d}.txt?ref=painel-dados`, { cache: "no-store", headers: { Accept: "application/vnd.github.raw+json" } }).catch(() => null);
+    if (!r || !r.ok) r = await fetch(`https://raw.githubusercontent.com/RicardoSoeiro9/contagem-inventario/painel-dados/painel/${d}.txt`, { cache: "no-store" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const b = bytes((await r.text()).trim()), ch = await crypto.subtle.importKey("raw", bytes(k), "AES-GCM", false, ["decrypt"]);
     const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, ch, b.slice(12));
