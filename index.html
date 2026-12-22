@@ -49,7 +49,7 @@
   .msg { padding:10px; margin:8px; border-radius:6px; font-size:14px; }
   .msg.erro { background:#fdd; border:1px solid #c00; } .msg.info { background:#def; border:1px solid #369; }
   h3 { font-size:15px; margin:4px 0 6px; }
-  .partes button { background:#0a7a3d; } .partes button.aberta { background:#555; }
+  .partes button { background:#0a7a3d; } .partes button.aberta { background:#555; } .partes button.sec { background:#fff; }
 </style>
 </head>
 <body>
@@ -97,6 +97,7 @@ async function abrirLista() {
 
 const guardar = () => { E.pg = PG; localStorage.setItem(CH, JSON.stringify(E)); };
 const valor = n => E.q[n] || { v: "", z: false };
+const invalida = n => { const x = valor(n); return !x.z && x.v !== "" && !QTD.test(x.v); };
 const preenchida = n => { const x = valor(n); return x.z || QTD.test(x.v); };
 const estadoPag = p => { const f = p.linhas.filter(l => preenchida(l[0])).length; return f === 0 ? "" : (f === p.linhas.length ? "feita" : "parcial"); };
 
@@ -209,20 +210,31 @@ function conferir() {
   if (!NOME.test((E.ct || "").trim())) erros.push("nome do contador");
   if (!NOME.test((E.an || "").trim())) erros.push("nome do anotador");
   (E.extras || []).forEach((e, k) => { if ((e.pos || e.mat || e.q || e.um) && !(e.pos && e.mat && QTD.test(e.q))) erros.push(`item a mais ${k + 1} incompleto`); });
-  // SIMULAÇÃO (teste, pedido do Ricardo 12/12): pode enviar a lista incompleta; PRODUÇÃO só com a lista inteira
-  const teste = L.amb === "S", alguma = L.linhas.some(l => preenchida(l[0]));
+  // Linha em branco = 0 no envio (pedido do Ricardo 22/12/2026), com confirmação; quantidade digitada errada continua bloqueando.
+  const teste = L.amb === "S", alguma = L.linhas.some(l => preenchida(l[0]) || l[3] === "VAZIA"), nf = falta.reduce((a, x) => a + x[1], 0);
+  const ruins = L.paginas.flatMap(p => p.linhas.filter(l => invalida(l[0])).map(() => p.pag));
   if (!alguma) erros.push("nenhuma linha preenchida");
-  $("#pend").innerHTML = (falta.length ? `Faltam linhas nas páginas: <b>${falta.map(x => `${x[0]} (${x[1]})`).join(", ")}</b>` +
-      (teste ? "<br><b>SIMULAÇÃO:</b> dá para enviar assim mesmo (só as linhas preenchidas)." : "") : "") +
+  if (ruins.length) erros.push(`corrigir a quantidade em vermelho (página ${[...new Set(ruins)].join(", ")}): use vírgula, nunca ponto`);
+  $("#pend").innerHTML = (falta.length ? `<b>${nf}</b> linha(s) em branco, nas páginas: <b>${falta.map(x => `${x[0]} (${x[1]})`).join(", ")}</b>` +
+      (teste ? "<br><b>SIMULAÇÃO:</b> dá para enviar assim mesmo (só as linhas preenchidas)." : "<br>O que ficar em branco é enviado como <b>0</b>.") : "") +
     (erros.length ? `<br>Falta: <b>${erros.join(", ")}</b>` : (falta.length ? "" : "Lista completa: pode enviar."));
-  $("#enviar").disabled = !!((falta.length && !teste) || erros.length || !FORM);
+  $("#enviar").disabled = !!(erros.length || !FORM);
 }
 
 const limpo = s => String(s).replace(/[|;:\r\n]/g, " ").trim();
 
 function enviar() {
+  const nb = L.amb === "P" ? L.linhas.filter(l => !preenchida(l[0])).length : 0;
+  if (!nb) return montarEnvio();
+  $("#partes").innerHTML = `<div class="msg erro"><b>${nb} de ${L.linhas.length} linhas estão em branco e vão como 0 (sem estoque).</b> Se ainda falta contar alguma, volte e preencha.</div>
+    <button id="confz">Confirmar: enviar ${nb} em branco como 0</button><button class="sec" id="voltaz">Voltar para a contagem</button>`;
+  $("#confz").onclick = montarEnvio;
+  $("#voltaz").onclick = () => { $("#partes").innerHTML = ""; };
+}
+
+function montarEnvio() {
   // Quantidades em ordem: "<nº da 1a linha>:<v>;<v>;..." (Z = zero). Cada parte cabe em FORM.parte_max caracteres.
-  const max = Math.max(200, (FORM.parte_max || 1800) - 20), vals = L.linhas.map(l => { const x = valor(l[0]); return !preenchida(l[0]) ? "" : (x.z ? "Z" : x.v); });      // "" = linha não contada (só na simulação)
+  const max = Math.max(200, (FORM.parte_max || 1800) - 20), vals = L.linhas.map(l => { const x = valor(l[0]); return !preenchida(l[0]) ? (L.amb === "P" ? "Z" : "") : (x.z ? "Z" : x.v); });      // em branco: Z na produção, "" (não contada) na simulação
   const partes = []; let ini = 0;
   while (ini < vals.length) {
     let fim = ini, txt = `${ini + 1}:`;
@@ -238,7 +250,7 @@ function mostrarPartes() {
   const box = $("#partes");
   if (!E.envio) { box.innerHTML = ""; return; }
   const t = E.envio.partes.length;
-  box.innerHTML = `<div class="msg info">Lista ${esc(L.id)} · ${L.linhas.filter(l => preenchida(l[0])).length} de ${L.linhas.length} linhas${t > 1 ? ` em <b>${t} partes</b>` : ""}. Toque no botão: o formulário abre preenchido; confira e toque em <b>Enviar</b> no formulário.${t > 1 ? " Envie TODAS as partes: a lista só vale com todas." : ""}</div>` +
+  box.innerHTML = `<div class="msg info">Lista ${esc(L.id)} · ${L.linhas.filter(l => preenchida(l[0])).length} de ${L.linhas.length} linhas preenchidas${L.amb === "P" && L.linhas.some(l => !preenchida(l[0])) ? " (as demais vão como 0)" : ""}${t > 1 ? ` em <b>${t} partes</b>` : ""}. Toque no botão: o formulário abre preenchido; confira e toque em <b>Enviar</b> no formulário.${t > 1 ? " Envie TODAS as partes: a lista só vale com todas." : ""}</div>` +
     E.envio.partes.map((_, k) => `<button data-parte="${k}" class="${E.envio.abertas.includes(k) ? "aberta" : ""}">${E.envio.abertas.includes(k) ? "✓ " : ""}Abrir formulário${t > 1 ? `: parte ${k + 1} de ${t}` : ""}</button>`).join("");
   box.querySelectorAll("[data-parte]").forEach(b => b.onclick = () => {
     const k = +b.dataset.parte, p = new Map();      // Map + encodeURIComponent: o Forms não troca "+" por espaço (ensaio 12/12)
