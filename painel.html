@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Painel da contagem</title></head>
+<body style="font-family:Arial,sans-serif;margin:20px"><p id="m">Carregando o painel...</p><script>
+// Sem dados aqui: o painel vem cifrado do ramo painel-dados e a chave fica só no link, depois do #.
+(async () => {
+  const m = document.getElementById("m"), h = new URLSearchParams(location.hash.slice(1)), d = h.get("d") || "", k = h.get("k") || "";
+  if (!/^[0-9a-f]{16}$/.test(d) || !k) { m.textContent = "Link incompleto. Peça o link do painel à coordenação."; return; }
+  const bytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  try {
+    const r = await fetch(`https://raw.githubusercontent.com/RicardoSoeiro9/contagem-inventario/painel-dados/painel/${d}.txt?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const b = bytes((await r.text()).trim()), ch = await crypto.subtle.importKey("raw", bytes(k), "AES-GCM", false, ["decrypt"]);
+    const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, ch, b.slice(12));
+    const t = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    document.open(); document.write(t); document.close();
+  } catch (e) { m.textContent = "Não consegui abrir o painel (" + (e.message || e.name) + "). Tento de novo em 30 segundos."; setTimeout(() => location.reload(), 30000); }
+})();
+</script></body></html>
