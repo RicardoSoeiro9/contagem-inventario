@@ -34,6 +34,8 @@
   .lista td.q input { width:100%; font-size:18px; padding:5px 3px; text-align:right; border:1px solid #555; font-family:Arial, sans-serif; }
   .lista td.z { width:30px; text-align:center; }
   .lista td.z input { width:22px; height:22px; }
+  .filtro { display:flex; gap:6px; margin-top:8px; } .filtro input { flex:1; min-width:0; font-size:16px; padding:8px; border:2px solid #000; } .filtro button { width:auto; margin:0; padding:0 14px; }
+  .pgf { display:block; font-size:10px; color:#00527f; font-weight:bold; }
   .lista tr.vazia td.txt { font-weight:bold; }
   .lista tr.ok td { background:#eef8ee; } .lista tr.erro td.q input { border:2px solid #c00; background:#fee; }
   .lista .rodape { border-top:1px solid #000; padding:6px 8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
@@ -65,7 +67,8 @@ const QTD = /^\d+(,\d{1,3})?$/;   // só números; decimal com vírgula; ponto �
 const NOME = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}$/;
 const AMB = { S: "SIMULAÇÃO (T13): teste, não é o inventário", P: "PRODUÇÃO: inventário 2026" };
 const MAX_EXTRAS = 25;
-let L = null, FORM = null, CH = "", E = null, PG = 0;
+let L = null, FORM = null, CH = "", E = null, PG = 0, FILTRO = "";
+const MAX_FILTRO = 150;   // linhas mostradas de uma vez no filtro (celular)
 
 function b64bytes(s) {
   s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
@@ -97,18 +100,39 @@ const valor = n => E.q[n] || { v: "", z: false };
 const preenchida = n => { const x = valor(n); return x.z || QTD.test(x.v); };
 const estadoPag = p => { const f = p.linhas.filter(l => preenchida(l[0])).length; return f === 0 ? "" : (f === p.linhas.length ? "feita" : "parcial"); };
 
-function desenhar() {
-  const p = L.paginas[PG], wm = L.tipo_l === "WM";
-  const linhas = p.linhas.map(([n, itm, bin, mat, um, desc, quant, estoque]) => {
+// Filtro (pedido do Ricardo, 21/12/2026): procura na lista inteira por material, descrição, posição ou quant; várias palavras = todas têm de bater
+const semAcento = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+function filtradas() {
+  const ps = semAcento(FILTRO).split(/\s+/).filter(Boolean);
+  return L.paginas.flatMap(p => p.linhas.filter(l => { const a = semAcento([l[2], l[3], l[5], l[6]].join(" ")); return ps.every(x => a.includes(x)); }).map(l => [l, p.pag]));
+}
+
+function linhasHtml(pares) {
+  const wm = L.tipo_l === "WM";
+  return pares.map(([[n, itm, bin, mat, um, desc, quant, estoque], pag]) => {
     const x = valor(n), vazia = mat === "VAZIA";
     const cls = (x.z || QTD.test(x.v) ? "ok" : (x.v ? "erro" : "")) + (vazia ? " vazia" : "");
     const meio = vazia ? `<td class="txt" colspan="3">POSIÇÃO VAZIA</td>`
       : wm ? `<td class="txt">${esc(mat)}<span>${esc(desc)}</span></td><td class="num">${esc(quant)}</td><td>${esc(um)}</td>`
            : `<td class="txt">${esc(mat)}<span>${esc(desc)}</span></td><td>${esc(estoque)}</td><td>${esc(um)}</td>`;
-    return `<tr data-n="${n}" class="${cls}"><td class="num">${esc(itm)}</td>${wm ? `<td class="num">${esc(bin)}</td>` : ""}${meio}
+    return `<tr data-n="${n}" class="${cls}"><td class="num">${esc(itm)}${pag ? `<span class="pgf">pág. ${pag}</span>` : ""}</td>${wm ? `<td class="num">${esc(bin)}</td>` : ""}${meio}
       <td class="q">${vazia ? "" : `<input inputmode="decimal" value="${esc(x.z ? "" : x.v)}" ${x.z ? "disabled" : ""} aria-label="Quantidade linha ${n}">`}</td>
       <td class="z"><input type="checkbox" ${x.z ? "checked" : ""} aria-label="Zero linha ${n}"></td></tr>`;
   }).join("");
+}
+
+// Só a tabela (não redesenha a tela: o teclado do celular continua aberto enquanto digita o filtro)
+function desenharTabela() {
+  const f = FILTRO.trim(), res = f ? filtradas() : null;
+  $("#linhas").innerHTML = linhasHtml(res ? res.slice(0, MAX_FILTRO) : L.paginas[PG].linhas.map(l => [l, 0]));
+  $("#resf").textContent = res ? (res.length ? `${res.length} linha(s) na lista inteira${res.length > MAX_FILTRO ? `; mostrando as ${MAX_FILTRO} primeiras, digite mais` : ""}. Dá para contar aqui mesmo.` : "Nenhuma linha desta lista tem isso. Confira o material e, se for o caso, use \"Item a mais\".") : "";
+  $("#titpag").textContent = res ? "Resultado do filtro" : `Página: ${L.paginas[PG].pag}/${L.paginas[PG].tot}`;
+  $("#limpaf").style.display = res ? "" : "none";
+  ligarLinhas();
+}
+
+function desenhar() {
+  const p = L.paginas[PG], wm = L.tipo_l === "WM";
   const cab = wm ? `<th>Itm</th><th>Posição</th><th>Material / Texto</th><th>Quant</th><th>UM</th><th>Qtd contada</th><th>Z</th>`
                  : `<th>Item</th><th>Material / Texto</th><th>Tipo estoque</th><th>UM</th><th>Qtd contada</th><th>Z</th>`;
   const pags = L.paginas.map((x, i) => `<button data-pg="${i}">${x.pag}</button>`).join("");
@@ -123,15 +147,17 @@ function desenhar() {
     <div class="nomes"><div><label for="ct">Nome do contador</label><input id="ct" value="${esc(E.ct)}" autocomplete="name"></div>
     <div><label for="an">Nome do anotador</label><input id="an" value="${esc(E.an)}"></div></div>
     <div class="pags" id="pags">${pags}</div>
+    <div class="filtro"><input id="filtro" type="search" placeholder="Procurar material, descrição${wm ? ", posição ou quant" : ""}" aria-label="Procurar na lista" autocomplete="off" value="${esc(FILTRO)}"><button class="sec" id="limpaf">Limpar</button></div>
+    <div id="resf" style="font-size:13px;margin-top:4px"></div>
     <div style="font-size:13px;margin-top:6px">Preenchidas <b id="prog"></b> linhas · verde = página completa, amarelo = em andamento.</div>
   </div>
   <div class="lista">
     <div class="topo">
-      <div class="linha"><b>Lista de contagem de inventário (${wm ? "LI04" : "MI21"})</b><b>Página: ${p.pag}/${p.tot}</b></div>
+      <div class="linha"><b>Lista de contagem de inventário (${wm ? "LI04" : "MI21"})</b><b id="titpag"></b></div>
       <div class="linha"><span>${wm ? "Armazém: 171 · Depósito: " : "Centro: 1710 · Depósito: "}${esc(L.dep)}</span><span>Documento: <b>${esc(L.doc)}</b>${L.versao ? ` · Recontagem: <b>${esc(L.versao)}</b>` : ""}</span></div>
       ${L.tipo ? `<div class="linha"><span>Tipo depósito: ${esc(L.tipo)}</span></div>` : ""}
     </div>
-    <table><tr>${cab}</tr>${linhas}</table>
+    <table><thead><tr>${cab}</tr></thead><tbody id="linhas"></tbody></table>
     <div class="rodape"><span>Contador: <b id="rct"></b></span><span>Anotador: <b id="ran"></b></span></div>
   </div>
   <div class="nav"><button class="sec" id="ant" ${PG === 0 ? "disabled" : ""}>◀ Página anterior</button><button class="sec" id="prox" ${PG === L.paginas.length - 1 ? "disabled" : ""}>Próxima página ▶</button></div>
@@ -142,15 +168,10 @@ function desenhar() {
     <button id="enviar">Enviar lista</button>
     <div id="partes" class="partes"></div>
   </div>`;
-  ligar(); conferir(); mostrarPartes();
+  ligar(); desenharTabela(); conferir(); mostrarPartes();
 }
 
-function ligar() {
-  $("#ct").oninput = e => { E.ct = e.target.value; E.envio = null; guardar(); conferir(); mostrarPartes(); };
-  $("#an").oninput = e => { E.an = e.target.value; E.envio = null; guardar(); conferir(); mostrarPartes(); };
-  document.querySelectorAll("#pags button").forEach(b => b.onclick = () => { PG = +b.dataset.pg; guardar(); desenhar(); scrollTo(0, 0); });
-  $("#ant").onclick = () => { PG--; guardar(); desenhar(); scrollTo(0, 0); };
-  $("#prox").onclick = () => { PG++; guardar(); desenhar(); scrollTo(0, 0); };
+function ligarLinhas() {
   document.querySelectorAll("tr[data-n]").forEach(tr => {
     const n = tr.dataset.n, q = tr.querySelector(".q input"), z = tr.querySelector(".z input");
     const mudou = () => {
@@ -163,6 +184,16 @@ function ligar() {
     if (q) q.oninput = mudou;
     z.onchange = mudou;
   });
+}
+
+function ligar() {
+  $("#ct").oninput = e => { E.ct = e.target.value; E.envio = null; guardar(); conferir(); mostrarPartes(); };
+  $("#an").oninput = e => { E.an = e.target.value; E.envio = null; guardar(); conferir(); mostrarPartes(); };
+  document.querySelectorAll("#pags button").forEach(b => b.onclick = () => { PG = +b.dataset.pg; FILTRO = ""; guardar(); desenhar(); scrollTo(0, 0); });
+  $("#ant").onclick = () => { PG--; FILTRO = ""; guardar(); desenhar(); scrollTo(0, 0); };
+  $("#prox").onclick = () => { PG++; FILTRO = ""; guardar(); desenhar(); scrollTo(0, 0); };
+  $("#filtro").oninput = e => { FILTRO = e.target.value; desenharTabela(); };
+  $("#limpaf").onclick = () => { FILTRO = ""; $("#filtro").value = ""; desenharTabela(); };
   $("#maisx").onclick = () => { if ((E.extras || []).length >= MAX_EXTRAS) return; (E.extras = E.extras || []).push({ pos: "", mat: "", q: "", um: "" }); E.envio = null; guardar(); desenhar(); };
   document.querySelectorAll(".extra input").forEach(i => i.oninput = () => { E.extras[+i.closest(".extra").dataset.k][i.dataset.c] = i.value.trim(); E.envio = null; guardar(); conferir(); mostrarPartes(); });
   document.querySelectorAll("[data-tira]").forEach(b => b.onclick = () => { E.extras.splice(+b.dataset.tira, 1); E.envio = null; guardar(); desenhar(); });
