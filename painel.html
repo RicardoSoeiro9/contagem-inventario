@@ -11,10 +11,21 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}</style></head
   const G = "painel-" + d, bytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
   const ler = async (u, o) => { const r = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(20000), ...o }); if (!r.ok) throw new Error("HTTP " + r.status); return (await r.text()).trim(); };
   let atual = 0, texto = "", semApi = 0;
-  async function mostrar(cifra) {
+  async function decifrar(cifra) {
     const b = bytes(cifra), ch = await crypto.subtle.importKey("raw", bytes(k), "AES-GCM", false, ["decrypt"]);
     const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, ch, b.slice(12));
-    const t = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  }
+  // Contagem de uma ficha, pedida pelo painel ao clicar (arquivo nunca muda: o nome vem do conteúdo).
+  window.lerContagem = async n => {
+    if (!/^[0-9a-f]{20}$/.test(n)) throw new Error("contagem inválida");
+    const a = `painel/${d}-c/${n}.txt`;
+    const c = await ler(`https://raw.githubusercontent.com/RicardoSoeiro9/contagem-inventario/painel-dados/${a}`).catch(() =>
+      ler(`https://api.github.com/repos/RicardoSoeiro9/contagem-inventario/contents/${a}?ref=painel-dados`, { headers: { Accept: "application/vnd.github.raw+json" } }));
+    return decifrar(c);
+  };
+  async function mostrar(cifra) {
+    const t = await decifrar(cifra);
     const hora = Math.max(...[...t.matchAll(/data-h="(\d+)"/g)].map(x => +x[1]), 1);
     if (t === texto || hora < atual) return;                 // a reserva pode vir atrasada: não volta no tempo
     texto = t; atual = hora; p.srcdoc = t; p.hidden = false;
@@ -23,7 +34,7 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}</style></head
   async function renovar() {
     let ok = false;
     try {
-      if (Date.now() - (+sessionStorage.u || 0) > 30000 || !texto) {   // não troca enquanto alguém digita na busca
+      if (!texto || (Date.now() - (+sessionStorage.u || 0) > 30000 && !p.contentDocument?.querySelector("dialog[open]"))) {   // não troca enquanto alguém digita na busca ou lê uma contagem
         let c = null;
         // API primeiro (limite de 60 leituras por hora por rede); no limite, usa a reserva (até ~5 min de atraso) por 15 min.
         if (Date.now() > semApi) c = await ler(`https://api.github.com/repos/RicardoSoeiro9/contagem-inventario/contents/painel/${d}.txt?ref=painel-dados`, { headers: { Accept: "application/vnd.github.raw+json" } }).catch(() => { semApi = Date.now() + 900000; return null; });
