@@ -75,6 +75,19 @@ function b64bytes(s) {
   return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 }
 
+// Ficha já lançada no SAP não abre nem envia de novo (23/12/2026). Sem resposta da consulta, a contagem segue normal.
+async function jaLancada() {
+  if (!L || L.amb !== "P") return false;
+  const d = new URLSearchParams(location.hash.slice(1)).get("d"), c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch("https://raw.githubusercontent.com/RicardoSoeiro9/contagem-inventario/painel-dados/painel/lancadas.json", { cache: "no-store", signal: c.signal });
+    return r.ok && (await r.json()).includes(d);
+  } catch (e) { return false; } finally { clearTimeout(t); }
+}
+function bloquear() {
+  $("#app").innerHTML = `<div class="msg info"><b>Documento ${esc(L.doc)}: esta ficha já foi lançada no SAP.</b><br>Está bloqueada e não aceita nova contagem. Se precisar recontar, fale com a coordenação do inventário.</div>`;
+}
+
 async function abrirLista() {
   const h = new URLSearchParams(location.hash.slice(1));
   const d = h.get("d"), k = h.get("k");
@@ -232,7 +245,8 @@ function enviar() {
   $("#voltaz").onclick = () => { $("#partes").innerHTML = ""; };
 }
 
-function montarEnvio() {
+async function montarEnvio() {
+  if (await jaLancada()) return bloquear();
   // Quantidades em ordem: "<nº da 1a linha>:<v>;<v>;..." (Z = zero). Cada parte cabe em FORM.parte_max caracteres.
   const max = Math.max(200, (FORM.parte_max || 1800) - 20), vals = L.linhas.map(l => { const x = valor(l[0]); return !preenchida(l[0]) ? (L.amb === "P" ? "Z" : "") : (x.z ? "Z" : x.v); });      // em branco: Z na produção, "" (não contada) na simulação
   const partes = []; let ini = 0;
@@ -264,7 +278,7 @@ function mostrarPartes() {
   });
 }
 
-abrirLista().then(desenhar).catch(e => { $("#app").innerHTML = `<div class="msg erro">${esc(e.message || e)}</div>`; });
+abrirLista().then(async () => await jaLancada() ? bloquear() : desenhar()).catch(e => { $("#app").innerHTML = `<div class="msg erro">${esc(e.message || e)}</div>`; });
 </script>
 </body>
 </html>
