@@ -66,7 +66,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const QTD = /^\d+(,\d{1,3})?$/;   // só números; decimal com vírgula; ponto é recusado
 const NOME = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}$/;
 const AMB = { S: "SIMULAÇÃO (T13): teste, não é o inventário", P: "PRODUÇÃO: inventário 2026" };
-const MAX_EXTRAS = 25;
+const MAX_EXTRAS = 100, MAX_EXTRAS_TXT = 3500;   // itens a mais por lista; o texto vai inteiro na última parte (resposta longa do Forms: 4000)
 let L = null, FORM = null, CH = "", E = null, PG = 0, FILTRO = "";
 const MAX_FILTRO = 150;   // linhas mostradas de uma vez no filtro (celular)
 
@@ -176,7 +176,7 @@ function desenhar() {
   </div>
   <div class="nav"><button class="sec" id="ant" ${PG === 0 ? "disabled" : ""}>◀ Página anterior</button><button class="sec" id="prox" ${PG === L.paginas.length - 1 ? "disabled" : ""}>Próxima página ▶</button></div>
   <div class="caixa"><h3>Itens a mais (achados na contagem e que não estão na lista)</h3><div id="extras">${extras}</div>
-    <button class="sec" id="maisx">+ Item a mais</button></div>
+    <div id="avisox"></div><button class="sec" id="maisx">+ Item a mais</button></div>
   <div class="caixa"><h3>Enviar a lista</h3>
     <div id="pend" style="font-size:13px"></div>
     <button id="enviar">Enviar lista</button>
@@ -208,7 +208,7 @@ function ligar() {
   $("#prox").onclick = () => { PG++; FILTRO = ""; guardar(); desenhar(); scrollTo(0, 0); };
   $("#filtro").oninput = e => { FILTRO = e.target.value; desenharTabela(); };
   $("#limpaf").onclick = () => { FILTRO = ""; $("#filtro").value = ""; desenharTabela(); };
-  $("#maisx").onclick = () => { if ((E.extras || []).length >= MAX_EXTRAS) return; (E.extras = E.extras || []).push({ pos: "", mat: "", q: "", um: "" }); E.envio = null; guardar(); desenhar(); };
+  $("#maisx").onclick = () => { if ((E.extras || []).length >= MAX_EXTRAS) { $("#avisox").innerHTML = `<div class="msg erro"><b>Limite de ${MAX_EXTRAS} itens a mais atingido.</b> Anote os demais no papel e avise o coordenador antes de enviar.</div>`; return; } (E.extras = E.extras || []).push({ pos: "", mat: "", q: "", um: "" }); E.envio = null; guardar(); desenhar(); };
   document.querySelectorAll(".extra input").forEach(i => i.oninput = () => { E.extras[+i.closest(".extra").dataset.k][i.dataset.c] = i.value.trim(); E.envio = null; guardar(); conferir(); mostrarPartes(); });
   document.querySelectorAll("[data-tira]").forEach(b => b.onclick = () => { E.extras.splice(+b.dataset.tira, 1); E.envio = null; guardar(); desenhar(); });
   $("#enviar").onclick = enviar;
@@ -256,6 +256,7 @@ async function montarEnvio() {
     partes.push(txt); ini = fim;
   }
   const extras = (E.extras || []).filter(e => e.pos && e.mat && QTD.test(e.q)).map(e => [e.pos, e.mat, e.q, e.um].map(limpo).join(";"));
+  if (extras.join(" | ").length > MAX_EXTRAS_TXT) { $("#partes").innerHTML = `<div class="msg erro"><b>Itens a mais demais para um envio só.</b> Remova os últimos, anote-os no papel e avise o coordenador.</div>`; return; }
   E.envio = { id: Math.random().toString(36).slice(2, 8), partes, extras: extras.join(" | "), abertas: [] };
   guardar(); mostrarPartes();
 }
